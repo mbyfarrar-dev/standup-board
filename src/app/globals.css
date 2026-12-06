@@ -12,10 +12,15 @@
   --font-display: var(--font-fraunces);
 }
 
+html {
+  min-height: 100%;
+}
+
 body {
   background:
     radial-gradient(circle at top left, rgba(15, 118, 110, 0.08), transparent 36%),
     linear-gradient(180deg, #f7faf9 0%, #e8efec 100%);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-source-sans), "Segoe UI", sans-serif;
   min-height: 100%;

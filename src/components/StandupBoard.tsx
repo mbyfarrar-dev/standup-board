@@ -14,6 +14,7 @@ type Filter = "all" | "open" | "done";
 
 const STORAGE_KEY = "standup-notes";
 const EMPTY_NOTES: StandupNote[] = [];
+const PAGE_SIZE = 5;
 
 let cachedNotes: StandupNote[] | null = null;
 const listeners = new Set<() => void>();
@@ -69,6 +70,7 @@ function useNotes() {
 export default function StandupBoard() {
   const notes = useNotes();
   const [filter, setFilter] = useState<Filter>("all");
+  const [page, setPage] = useState(0);
   const [name, setName] = useState("");
   const [text, setText] = useState("");
 
@@ -78,6 +80,15 @@ export default function StandupBoard() {
       : filter === "done"
         ? notes.filter((note) => note.done)
         : notes;
+
+  const totalPages = Math.max(1, Math.ceil(visibleNotes.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageStart = currentPage * PAGE_SIZE;
+  const pagedNotes = visibleNotes.slice(pageStart, pageStart + PAGE_SIZE);
+  const rangeStart = visibleNotes.length === 0 ? 0 : pageStart + 1;
+  const rangeEnd = Math.min(pageStart + PAGE_SIZE, visibleNotes.length);
+  const canGoPrev = currentPage > 0;
+  const canGoNext = currentPage < totalPages - 1;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,6 +105,7 @@ export default function StandupBoard() {
     };
 
     setNotes((current) => [next, ...current]);
+    setPage(0);
     setText("");
   }
 
@@ -105,11 +117,19 @@ export default function StandupBoard() {
     );
   }
 
+  function changeFilter(next: Filter) {
+    setFilter(next);
+    setPage(0);
+  }
+
   const filters: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "open", label: "Open" },
     { id: "done", label: "Done" },
   ];
+
+  const pagerButtonClass =
+    "h-9 rounded-md px-3 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 disabled:hover:bg-white";
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
@@ -175,7 +195,7 @@ export default function StandupBoard() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setFilter(item.id)}
+                onClick={() => changeFilter(item.id)}
                 className={`h-9 min-w-16 rounded-md px-3 text-sm font-medium transition ${
                   selected
                     ? "bg-slate-900 text-white"
@@ -200,39 +220,84 @@ export default function StandupBoard() {
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-200 border-y border-slate-200">
-            {visibleNotes.map((note) => (
-              <li
-                key={note.id}
-                className="flex items-start gap-3 py-4 first:pt-3 last:pb-3"
-              >
-                <input
-                  id={`done-${note.id}`}
-                  type="checkbox"
-                  checked={note.done}
-                  onChange={() => toggleDone(note.id)}
-                  className="mt-1 size-4 shrink-0 accent-teal-800"
-                />
-                <label
-                  htmlFor={`done-${note.id}`}
-                  className="min-w-0 flex-1 cursor-pointer"
+          <>
+            <nav
+              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              aria-label="Note pages"
+            >
+              <p className="text-sm text-slate-600">
+                Showing {rangeStart}–{rangeEnd} of {visibleNotes.length}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={pagerButtonClass}
+                  onClick={() => setPage(0)}
+                  disabled={!canGoPrev}
                 >
-                  <span className="block text-sm font-semibold text-slate-900">
-                    {note.name}
-                  </span>
-                  <span
-                    className={`mt-1 block text-sm leading-6 whitespace-pre-wrap ${
-                      note.done
-                        ? "text-slate-500 line-through"
-                        : "text-slate-700"
-                    }`}
+                  First
+                </button>
+                <button
+                  type="button"
+                  className={pagerButtonClass}
+                  onClick={() => setPage(currentPage - 1)}
+                  disabled={!canGoPrev}
+                >
+                  Previous 5
+                </button>
+                <button
+                  type="button"
+                  className={pagerButtonClass}
+                  onClick={() => setPage(currentPage + 1)}
+                  disabled={!canGoNext}
+                >
+                  Next 5
+                </button>
+                <button
+                  type="button"
+                  className={pagerButtonClass}
+                  onClick={() => setPage(totalPages - 1)}
+                  disabled={!canGoNext}
+                >
+                  Last
+                </button>
+              </div>
+            </nav>
+
+            <ul className="divide-y divide-slate-200 border-y border-slate-200">
+              {pagedNotes.map((note) => (
+                <li
+                  key={note.id}
+                  className="flex items-start gap-3 py-4 first:pt-3 last:pb-3"
+                >
+                  <input
+                    id={`done-${note.id}`}
+                    type="checkbox"
+                    checked={note.done}
+                    onChange={() => toggleDone(note.id)}
+                    className="mt-1 size-4 shrink-0 accent-teal-800"
+                  />
+                  <label
+                    htmlFor={`done-${note.id}`}
+                    className="min-w-0 flex-1 cursor-pointer"
                   >
-                    {note.text}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
+                    <span className="block text-sm font-semibold text-slate-900">
+                      {note.name}
+                    </span>
+                    <span
+                      className={`mt-1 block text-sm leading-6 whitespace-pre-wrap ${
+                        note.done
+                          ? "text-slate-500 line-through"
+                          : "text-slate-700"
+                      }`}
+                    >
+                      {note.text}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>
